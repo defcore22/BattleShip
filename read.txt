@@ -1,0 +1,39 @@
+.
+├── Cargo.toml
+├── client
+│   ├── Cargo.lock
+│   ├── Cargo.toml
+│   ├── src
+│   │   └── main.rs
+│   └── target
+│       ├── CACHEDIR.TAG
+│       ├── debug
+│       │   ├── build
+│       │   ├── deps
+│       │   ├── examples
+│       │   └── incremental
+│       └── flycheck0
+│           ├── stderr
+│           └── stdout
+├── read.txt
+├── server
+│   ├── Cargo.lock
+│   ├── Cargo.toml
+│   ├── src
+│   │   └── main.rs
+│   └── target
+│       ├── CACHEDIR.TAG
+│       ├── debug
+│       │   ├── build
+│       │   ├── deps
+│       │   ├── examples
+│       │   └── incremental
+│       └── flycheck0
+│           ├── stderr
+│           └── stdout
+└── shared
+    ├── Cargo.toml
+    └── src
+        └── lib.rs
+
+21 directories, 16 files
