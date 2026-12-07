@@ -1,81 +1,84 @@
-// A while loop that keep creating gamehouse.
-// Inside that thread we will wait for child thread to to host the game and keep the connection alive.
-// We will list the open threads with send receive.
-// we will connect two thread.
-// Two threads host and client.
-//      The difference of host is we take it as a note for sending data.
-//      Two thread function upon request.
-//
-/*
-* There are few thins we should consider how it works and how to plain it:
-* How does commmunication works between threads:
-* -    Problem How does sender and receiver works?
-* -    can we limit which thrad to send it?
-*
-* Main thread should be always running and answering the questions.
-* We can use mutex of that comm between thread.
-* But in any case we should be able todistinguish many different games right? anyway let's ignore that part than.
+/******************************
+ *
+ * Server !!!
+ *
+ ******************************/
+use shared::{game, ingame};
+use std::io::{Read, Write};
+use std::net::{Shutdown, TcpListener, TcpStream};
+use std::sync::mpsc::{Receiver, Sender, channel};
+use std::thread;
 
-*/
-#![allow(unused_imports)]
-use shared::{client, game, host}; // constant values for readiblity
-use std::io::{Read, Write}; // to write over network
-use std::{
-    net::{TcpListener, TcpStream},
-    sync::mpsc::{Receiver, Sender, channel},
-    // sync::Barrier, // what was that for?
-    thread,
-}; // cleint: TcpStream server: TcpListener + TcpStream. (tcpstream creares tcplistner for server. as a result both of them com between them.)
+/// One side of a game. Two threads per client:
+///  - reader: reads from the client and pushes the bytes to the peer's channel.
+///            When the client disconnects it sends WIN to the peer.
+///  - writer: takes messages from our channel and writes them to the client.
+fn spawn_side(stream: TcpStream, to_peer: Sender<Vec<u8>>, from_peer: Receiver<Vec<u8>>) {
+    let mut writer = stream.try_clone().expect("clone failed");
+    let mut reader = stream;
 
-fn handle_client(mut stream: TcpStream, rx: Receiver<i32>) {
-    let addr = stream.peer_addr().unwrap();
-    println!("Client connected: {}", addr);
-
-    let _ = stream.write_all(b"Hi from the server! Send a message.\n");
-
-    let mut buf = [0u8; 512];
-    loop {
-        match stream.read(&mut buf) {
-            Ok(0) => {
-                // Client closed the connection cleanly
-                println!("Client disconnected: {}", addr);
-                break;
-            }
-            Ok(n) => {
-                let msg = String::from_utf8_lossy(&buf[..n]);
-                println!("[{}]: {}", addr, msg.trim());
-                let _ = stream.write_all(b"Server received your message\n");
-            }
-            Err(e) => {
-                eprintln!("Connection error with {}: {}", addr, e);
+    thread::spawn(move || {
+        for msg in from_peer {
+            if writer.write_all(&msg).is_err() {
                 break;
             }
         }
-    }
+        // channel closed (peer's reader is done) -> cut the connection
+        let _ = writer.shutdown(Shutdown::Both);
+    });
+
+    thread::spawn(move || {
+        let mut buf = [0u8; 512];
+        loop {
+            match reader.read(&mut buf) {
+                Ok(0) | Err(_) => {
+                    // client left = client lost, so the other one wins
+                    let _ = to_peer.send(vec![ingame::WIN]);
+                    break;
+                }
+                Ok(n) => {
+                    if to_peer.send(buf[..n].to_vec()).is_err() {
+                        break;
+                    }
+                }
+            }
+        }
+        // to_peer is dropped here, which lets the peer's writer finish
+    });
+}
+
+fn start_game(mut a: TcpStream, mut b: TcpStream) {
+    println!("Pair ready: starting game");
+    let _ = a.write_all(&[game::HOST]);
+    let _ = b.write_all(&[game::JOIN]);
+
+    let (tx_to_a, rx_a) = channel::<Vec<u8>>();
+    let (tx_to_b, rx_b) = channel::<Vec<u8>>();
+
+    // A's reader sends into B's channel and vice versa
+    spawn_side(a, tx_to_b, rx_a);
+    spawn_side(b, tx_to_a, rx_b);
 }
 
 fn main() {
-    // tcp stream
     let listener = TcpListener::bind("127.0.0.1:8080").unwrap();
     println!("Server listening on 127.0.0.1:8080");
-    // accept multip clients
-    // send mesg and print them in client
 
-    // create channel for communication
-    let (tx, rx) = channel::<i32>();
+    let mut waiting: Option<TcpStream> = None;
 
-    // loop for thread
     for stream in listener.incoming() {
         match stream {
             Ok(stream) => {
-                thread::spawn(move || handle_client(stream, rx));
+                println!("Client connected: {}", stream.peer_addr().unwrap());
+                match waiting.take() {
+                    None => waiting = Some(stream), // first player waits
+                    Some(first) => start_game(first, stream),
+                }
             }
             Err(e) => {
                 eprintln!("Connection failed: {}", e);
                 continue;
             }
-        };
+        }
     }
-
-    // Ok(())
 }
