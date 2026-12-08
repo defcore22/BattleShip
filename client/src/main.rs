@@ -9,10 +9,10 @@ const GREEN: u8 = 1; // no hit yet
 const RED: u8 = 2; // hit
 const PLAIN: u8 = 3; // no color (before placement)
 
-fn clear_screen() {
-    print!("\x1B[2J\x1B[1;1H");
-    io::stdout().flush().unwrap();
-}
+// fn // // clear_screen  () {
+//     print!("\x1B[2J\x1B[1;1H");
+//     io::stdout().flush().unwrap();
+// }
 
 fn read_byte(stream: &mut TcpStream) -> Option<u8> {
     let mut b = [0u8; 1];
@@ -70,7 +70,7 @@ fn print_cell(label: &str, state: u8) {
 /// own: 0 empty, 1 ship, 2 hit ship (same as color codes).
 /// enemy: GREEN not shot yet, WATER miss, RED hit.
 fn print_grids(rows: usize, cols: usize, own: &[u8], enemy: &[u8]) {
-    clear_screen();
+    // clear_screen ();
     println!();
     println!(
         "{:<width$}    {}",
@@ -92,7 +92,7 @@ fn print_grids(rows: usize, cols: usize, own: &[u8], enemy: &[u8]) {
 }
 
 fn print_plain(rows: usize, cols: usize) {
-    clear_screen();
+    // clear_screen ();
     println!();
     for r in 0..rows {
         for c in 0..cols {

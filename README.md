@@ -34,7 +34,6 @@ A20 A21 A22 A23        A20 A21 A22 A23
 - Multi-threaded server that pairs clients and relays messages between them
 - Host-configurable game: the host chooses the number of rows, columns and ships
 - Colored side-by-side grids (your fleet and enemy waters)
-- Screen is cleared before every grid redraw
 - If a player disconnects, they lose and the opponent is automatically declared the winner
 
 ## How it works
@@ -113,8 +112,8 @@ All the game logic and interpretation live in the client.
 ### Build
 
 ```bash
-git clone <your-repo-url>
-cd <your-repo-folder>
+git clone https://github.com/defcore22/BattleShip.git
+cd BattleShip
 cargo build --release
 ```
 
